@@ -1,7 +1,7 @@
 {
   "name": "x402-transit",
   "version": "0.1.0",
-  "description": "Transit trip planning and live delay snapshots from open GTFS/GTFS-RT feeds, priced per query",
+  "description": "Pay-per-query transit trip planning and live delay snapshots from a public GTFS and GTFS-Realtime feed (MBTA by default), paid in USDC over x402 on Base or Solana.",
   "type": "module",
   "license": "Apache-2.0",
   "author": "nirholas <nichxbt@gmail.com>",
@@ -12,17 +12,20 @@
   "homepage": "https://nirholas.github.io/x402-transit/",
   "keywords": [
     "x402",
-    "micropayments",
-    "usdc",
-    "ai-agents",
-    "agentic-commerce",
-    "transit",
+    "http-402",
     "gtfs",
     "gtfs-realtime",
+    "transit",
     "trip-planner",
-    "solana",
+    "transit-api",
+    "live-delays",
+    "mbta",
+    "ai-agents",
+    "agentic-commerce",
+    "micropayments",
+    "usdc",
     "base",
-    "http-402"
+    "solana"
   ],
   "scripts": {
     "dev": "tsx src/server.ts",
@@ -55,5 +58,8 @@
     "uuid@<11.1.1": "^11.1.1",
     "ws@>=8.0.0 <8.23.0": "^8.23.1",
     "ws@>=7.0.0 <7.5.14": "^7.5.14"
+  },
+  "bugs": {
+    "url": "https://github.com/nirholas/x402-transit/issues"
   }
 }

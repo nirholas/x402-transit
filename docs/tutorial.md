@@ -10,7 +10,7 @@ cd x402-transit
 npm install
 ```
 
-Requires Node 18+.
+Requires Node 22.20 or newer (or 24.5+).
 
 ## 2. Configure
 
@@ -217,10 +217,13 @@ PUBLIC_BASE_URL=https://transit.example.com
 GTFS_API_KEY=<free key, raises the feed rate limit>
 ```
 
-- Facilitators are rail-specific. `FACILITATOR_URL` must settle Base mainnet
-  (e.g. Coinbase CDP's x402 facilitator); `SOLANA_FACILITATOR_URL` must settle
-  Solana and defaults to PayAI (`https://facilitator.payai.network`), since
-  x402.org does not settle Solana at all.
+- Facilitators are rail-specific. The default `FACILITATOR_URL` (`https://x402.org/facilitator`)
+  lists test networks only, so for `NETWORK=base` point it at a facilitator that lists `base`, for
+  example `https://facilitator.payai.network` (its `/supported` lists `base` and `solana`; check
+  with `curl <facilitator>/supported`). `SOLANA_FACILITATOR_URL` defaults to PayAI.
+- The Solana 402 carries `extra.feePayer` only when `SOLANA_FEE_PAYER` is set, and it is empty by
+  default, so a Solana client has no sponsor to name. Set it to the sponsor the facilitator lists:
+  `CjNFTjvBhbJJd2B5ePPMHRLx1ELZpa8dwQgGL727eKww` on `solana`, `2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4` on `solana-devnet`.
 - `PAY_TO_ADDRESS` and `SOLANA_PAY_TO_ADDRESS` now receive real USDC.
 - `PUBLIC_BASE_URL` makes the `resource` field in your 402 quotes match your
   public URL — agents and facilitators check it.

@@ -3,8 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>x402-transit — pay-per-query transit planning and live delays</title>
-<meta name="description" content="Transit trip planning and live delay snapshots from open GTFS/GTFS-RT feeds. USDC micropayments over HTTP 402, on Base or Solana.">
+<title>x402-transit: pay-per-query transit trip planning and live delays from GTFS, over x402</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="favicon.svg">
+<link rel="canonical" href="https://nirholas.github.io/x402-transit/">
+<meta name="description" content="x402-transit is a TypeScript Express service that plans transit trips and reports live delays from a public GTFS and GTFS-Realtime feed (MBTA by default, keyless, no fixture mode), charging $0.002 per plan and $0.001 per delay snapshot in USDC over x402 on Base or Solana. Self-hosted reference service.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="x402-transit">
+<meta property="og:title" content="x402-transit: pay-per-query transit trip planning and live delays from GTFS, over x402">
+<meta property="og:description" content="x402-transit is a TypeScript Express service that plans transit trips and reports live delays from a public GTFS and GTFS-Realtime feed (MBTA by default, keyless, no fixture mode), charging $0.002 per plan and $0.001 per delay snapshot in USDC over x402 on Base or Solana. Self-hosted reference service.">
+<meta property="og:url" content="https://nirholas.github.io/x402-transit/">
+<meta property="og:image" content="https://nirholas.github.io/x402-transit/og.svg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="x402-transit: pay-per-query transit trip planning and live delays from GTFS, over x402">
+<meta name="twitter:description" content="x402-transit is a TypeScript Express service that plans transit trips and reports live delays from a public GTFS and GTFS-Realtime feed (MBTA by default, keyless, no fixture mode), charging $0.002 per plan and $0.001 per delay snapshot in USDC over x402 on Base or Solana. Self-hosted reference service.">
+<meta name="twitter:image" content="https://nirholas.github.io/x402-transit/og.svg">
+<link rel="alternate" type="text/plain" href="llms.txt" title="For language models">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"x402-transit","description":"x402-transit is a TypeScript Express service that plans transit trips and reports live delays from a public GTFS and GTFS-Realtime feed (MBTA by default, keyless, no fixture mode), charging $0.002 per plan and $0.001 per delay snapshot in USDC over x402 on Base or Solana. Self-hosted reference service.","url":"https://nirholas.github.io/x402-transit/","codeRepository":"https://github.com/nirholas/x402-transit","programmingLanguage":"TypeScript","runtimePlatform":"Node.js","license":"https://www.apache.org/licenses/LICENSE-2.0","author":{"@type":"Person","name":"nirholas","url":"https://github.com/nirholas"},"keywords":"x402, HTTP 402, GTFS, GTFS-Realtime, transit API, trip planner, live delays, MBTA, USDC, AI agents"}</script>
 <style>
   :root {
     --accent: #0052ff; --bg: #ffffff; --fg: #10131a; --muted: #5a6072;
