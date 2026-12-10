@@ -149,6 +149,8 @@ Field notes:
 | 404 | A place could not be resolved to a stop in this feed |
 | 502 | The public GTFS feed is unreachable or rate-limiting |
 
+Input errors (400, 404 and a feed 502 while resolving places) are returned **before** a payment is settled whenever the request carries an `X-PAYMENT` header, so a request the service would reject does not cost money. An unpaid request always gets the 402 first. A 502 from the feed *after* settlement (while building the itinerary) is still possible and the payment is not refunded.
+
 ---
 
 ## GET /delays — paid, $0.001
@@ -222,6 +224,8 @@ Field notes:
 | 402 | No/invalid payment |
 | 404 | The stop could not be resolved in this feed |
 | 502 | The public GTFS feed is unreachable or rate-limiting |
+
+Input errors (400, 404 and a feed 502 while resolving places) are returned **before** a payment is settled whenever the request carries an `X-PAYMENT` header, so a request the service would reject does not cost money. An unpaid request always gets the 402 first. A 502 from the feed *after* settlement (while building the itinerary) is still possible and the payment is not refunded.
 
 ---
 

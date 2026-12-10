@@ -29,7 +29,8 @@
     "build": "tsc",
     "schemas": "tsx scripts/gen-schemas.ts",
     "start": "node dist/server.js",
-    "client": "tsx examples/agent-client.ts"
+    "client": "tsx examples/agent-client.ts",
+    "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "dotenv": "^16.4.5",

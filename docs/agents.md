@@ -88,7 +88,7 @@ the SOL network fee — the caller needs only USDC.
 `GET /stops?query=Porter` turns a name into `place-portr` at no cost, and
 `GET /routes?stop=…` gives you a `routeId` for the `/delays` filter. Both paid
 routes also accept a bare name or `lat,lon`, so this is a convenience — but
-guessing stop ids and paying for 404s is the easiest way to waste money here.
+guessing stop ids wastes round trips. A request with a payment header and an unresolvable stop is answered 404 before the payment settles, so it costs no money, but resolving first is still cheaper.
 
 ## What you get back
 

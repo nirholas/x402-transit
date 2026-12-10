@@ -337,15 +337,20 @@ function toItinerary(legs: ItineraryLeg[]): Itinerary {
   };
 }
 
+/** A trip needs two different stops. Checked before payment and again when planning. */
+export function assertDistinctStops(from: ResolvedPlace, to: ResolvedPlace): void {
+  if (from.stopId === to.stopId) {
+    throw new BadRequestError("from and to resolve to the same stop");
+  }
+}
+
 export async function planTrip(
   from: ResolvedPlace,
   to: ResolvedPlace,
   departAfter: Date,
   max: number,
 ): Promise<PlanResult> {
-  if (from.stopId === to.stopId) {
-    throw new BadRequestError("from and to resolve to the same stop");
-  }
+  assertDistinctStops(from, to);
 
   const [fromRoutes, toRoutes] = await Promise.all([
     routesAtStop(from.stopId),

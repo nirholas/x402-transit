@@ -173,9 +173,9 @@ to find a `routeId` for `/delays`.
 
 - Protocol: **x402** (HTTP 402 → signed USDC authorization → retry with `X-PAYMENT`)
 - Asset: **USDC** on both rails
-- Facilitators are rail-specific: `https://x402.org/facilitator` settles the EVM
-  rail (override: `FACILITATOR_URL`), `https://facilitator.payai.network` settles
-  the Solana rail (override: `SOLANA_FACILITATOR_URL`)
+- Facilitators are rail-specific: `https://x402.org/facilitator` is the EVM default
+  (override: `FACILITATOR_URL`) and lists test networks only, `https://facilitator.payai.network` is the
+  Solana default (override: `SOLANA_FACILITATOR_URL`)
 
 | Rail | Network | payTo |
 | --- | --- | --- |
@@ -212,7 +212,9 @@ response header.
 | 400 | Missing `from`/`to`/`stop`, malformed `departAfter`, or both places resolve to the same stop |
 | 402 | Payment required or payment invalid — body carries `accepts[]` for both rails |
 | 404 | A place could not be resolved to a stop in this feed |
-| 502 | The public GTFS feed is unreachable or rate-limiting. **There is no fallback by design** — you get an error rather than invented times. |
+| 502 | The public GTFS feed is unreachable or rate-limiting. **There is no fallback by design**, so you get an error rather than invented times. |
+
+Input errors (400, 404 and a feed 502 while resolving places) are returned **before** a payment is settled whenever the request carries an `X-PAYMENT` header, so a request the service would reject does not cost money. An unpaid request always gets the 402 first. A 502 from the feed *after* settlement (while building the itinerary) is still possible and the payment is not refunded.
 
 ## Budgeting notes for agents
 

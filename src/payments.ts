@@ -51,6 +51,20 @@ export interface RouteSpec {
   mimeType?: string;
   outputSchema?: Record<string, unknown>;
   maxTimeoutSeconds?: number;
+  /**
+   * Runs after the X-PAYMENT header parsed and matched an accepted rail, and
+   * before the facilitator verifies or settles it. Return a problem to answer
+   * with that status and body and no charge. The paywall settles before the
+   * route handler runs, so anything the handler would reject without doing paid
+   * work (a missing parameter, an unknown stop) belongs here.
+   */
+  precheck?: (req: Request, res: Response) => Promise<RoutePrecheckProblem | null>;
+}
+
+/** A request the route would reject, answered before any payment is taken. */
+export interface RoutePrecheckProblem {
+  status: number;
+  body: Record<string, unknown>;
 }
 
 export type RoutePrices = Record<string, RouteSpec>;
@@ -241,6 +255,21 @@ export function paywall(
       return challenge(
         `No accepted requirements match network "${payload.network}" / scheme "${payload.scheme}".`,
       );
+    }
+
+    if (match.route.precheck) {
+      let problem: RoutePrecheckProblem | null;
+      try {
+        problem = await match.route.precheck(req, res);
+      } catch (err) {
+        console.error(err);
+        res.status(500).json({ error: "internal_error" });
+        return;
+      }
+      if (problem) {
+        res.status(problem.status).json(problem.body);
+        return;
+      }
     }
 
     const rail = rails.find((r) => r.network === selected.network);

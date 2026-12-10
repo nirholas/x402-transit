@@ -100,7 +100,7 @@ await server.connect(new StdioServerTransport());
 ## Two things to put in your system prompt
 
 **Use `find_stop` first.** It is free, and it turns "Porter" into `place-portr`.
-A model that guesses stop ids will burn paid calls on 404s.
+A model that guesses stop ids will waste round trips on 404s.
 
 **Respect `realtime` and `status`.** In a plan, `realtime: false` on a leg means
 the feed had no live update for that trip — only the `scheduled*` times mean
