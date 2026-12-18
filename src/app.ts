@@ -14,10 +14,12 @@
  */
 import "dotenv/config";
 import express from "express";
+import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildRails, paywall, type RoutePrecheckProblem, type RoutePrices } from "./payments.js";
 import { ROUTE_SCHEMAS } from "./schemas.js";
+import { liveManifest, rails as liveRails } from "./x402.js";
 import { AGENCY_NAME, API_BASE, attr, feedGet, searchStations, stations } from "./gtfs.js";
 import {
   BadRequestError,
@@ -76,7 +78,7 @@ app.get("/health", (_req, res) => {
     source: "gtfs-live",
     agency: AGENCY_NAME,
     feed: API_BASE,
-    rails: rails.map((r) => r.network),
+    rails: liveRails().map((r) => r.network),
   });
 });
 
@@ -144,8 +146,12 @@ app.get("/delays", async (req, res) => {
 
 // ————— Discovery —————
 
-app.get("/.well-known/x402", (_req, res) => {
-  res.type("application/json").sendFile(join(ROOT, "public", ".well-known", "x402"));
+// Discovery manifest with the live rails (networks, payTo, facilitator).
+const manifest = JSON.parse(
+  readFileSync(join(ROOT, "public", ".well-known", "x402"), "utf8"),
+) as Record<string, unknown>;
+app.get("/.well-known/x402", async (_req, res) => {
+  res.type("application/json").send(JSON.stringify(await liveManifest(manifest), null, 2));
 });
 app.get("/skill.md", (_req, res) => {
   res.type("text/markdown").sendFile(join(ROOT, "skill.md"));
@@ -186,8 +192,8 @@ interface DelayInputs {
 }
 
 /**
- * Parse and resolve everything /plan can reject. Used before payment is settled
- * (the paywall precheck) and by the handler, which reuses the result.
+ * Parse and resolve everything /plan can reject. Used before the payment is
+ * verified (the paywall precheck) and by the handler, which reuses the result.
  */
 async function readPlanInputs(req: express.Request): Promise<PlanInputs> {
   const fromRaw = str(req.query.from);

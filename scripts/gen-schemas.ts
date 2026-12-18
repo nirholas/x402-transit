@@ -6,9 +6,9 @@
  * The OpenAPI document is the single source of truth for this service's
  * contract. Two things are derived from it here:
  *
- *  1. `ROUTE_SCHEMAS` — the `outputSchema` pair (`input` + `output`) that the
- *     x402 402 challenge publishes for every paid route, in the x402 Bazaar
- *     `type: "http"` shape. The x402scan discovery spec treats the runtime 402
+ *  1. `ROUTE_SCHEMAS` — the `input` + `output` pair that the x402 v2 402
+ *     challenge publishes for every paid route as the Bazaar discovery
+ *     extension (`extensions.bazaar`). The x402scan discovery spec treats the runtime 402
  *     response as authoritative, so deriving it from the same document is what
  *     keeps runtime and metadata from contradicting each other.
  *  2. `"security": []` on every free operation, which marks those routes as
@@ -163,8 +163,8 @@ const generated = `/**
  * after changing the OpenAPI document so the runtime challenge and the published
  * metadata cannot drift apart.
  *
- * The x402scan discovery spec requires every \`accepts[]\` entry to carry
- * \`outputSchema.input\` and \`outputSchema.output\`. Together they are how an agent
+ * Each pair is published as the x402 v2 Bazaar discovery extension
+ * (\`extensions.bazaar\`) in every 402 challenge. Together they are how an agent
  * calls a route it has never seen before: \`input\` describes the request in the
  * x402 Bazaar \`type: "http"\` shape, and \`output\` is the JSON Schema of the 200
  * body the agent receives once it has paid. All \`$ref\`s are inlined, since a

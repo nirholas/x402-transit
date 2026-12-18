@@ -15,7 +15,8 @@ An Express service (TypeScript, port 4024). `GET /plan` ($0.002) and `GET /delay
 
 - `src/app.ts`: the Express app: routes, input parsing (`readPlanInputs`, `readDelayInputs`) and the paywall prechecks
 - `src/server.ts`: starts the app on PORT and prints the banner
-- `src/payments.ts`: dual-rail 402 challenge, facilitators, verify and settle (a route's `precheck` runs before settlement when X-PAYMENT is present)
+- `src/payments.ts`: dual-rail x402 v2 paywall: 402 challenge, verify, handler, then settle only answers below 400 (a route's `precheck` runs before verification when PAYMENT-SIGNATURE is present)
+- `src/x402.ts`: the shared x402 v2 protocol layer (headers, CAIP-2 networks, one facilitator for both rails, Bazaar extension), copied verbatim across the suite: do not edit it per repo
 - `src/service.ts`: place resolution, trip planning (direct and one transfer), delay snapshots
 - `src/gtfs.ts`: public feed adapter, station cache, agency-local time
 - `src/schemas.ts`: route schemas published in the 402; generated from public/openapi.json by `npm run schemas`
@@ -49,7 +50,7 @@ Run the test command above before you consider a change finished. If a command f
 
 ## Conventions
 
-- `src/payments.ts` settles payment before the route handler runs. Anything rejectable without paid work (missing params, unresolvable place, identical stops) belongs in the route's `precheck` in `src/app.ts`; see `tests/paid-validation.test.ts`.
+- `src/payments.ts` settles payment only after the route handler answered below 400, so an error is never charged. Anything rejectable without paid work (missing params, unresolvable place, identical stops) still belongs in the route's `precheck` in `src/app.ts`, which answers before the facilitator is asked to verify; see `tests/paid-validation.test.ts`.
 - Edit `public/openapi.json` and run `npm run schemas` rather than editing `src/schemas.ts`.
 - There is no fixture fallback by design: a feed failure is a 502, never invented times.
 - Keep `skill.md`, `docs/api.md` and `public/.well-known/x402` consistent when a route or field changes.

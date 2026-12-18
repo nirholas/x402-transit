@@ -171,39 +171,43 @@ to find a `routeId` for `/delays`.
 
 **Pay in USDC on Base or Solana — your client picks the rail.**
 
-- Protocol: **x402** (HTTP 402 → signed USDC authorization → retry with `X-PAYMENT`)
+- Protocol: **x402 v2** (HTTP 402 with a `PAYMENT-REQUIRED` header → signed USDC authorization → retry with `PAYMENT-SIGNATURE`)
 - Asset: **USDC** on both rails
-- Facilitators are rail-specific: `https://x402.org/facilitator` is the EVM default
-  (override: `FACILITATOR_URL`) and lists test networks only, `https://facilitator.payai.network` is the
-  Solana default (override: `SOLANA_FACILITATOR_URL`)
+- Facilitator: one facilitator settles both rails. Default `https://x402.org/facilitator`
+  on testnets and `https://facilitator.payai.network` on mainnet (override:
+  `FACILITATOR_URL`)
 
-| Rail | Network | payTo |
+| Rail | Network (CAIP-2) | payTo |
 | --- | --- | --- |
-| EVM | `base-sepolia` (default) or `base` via `NETWORK=base` | `0x40252CFDF8B20Ed757D61ff157719F33Ec332402` |
-| Solana | `solana` (default) or `solana-devnet` via `SOLANA_NETWORK=devnet` | `WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW` |
+| EVM | Base Sepolia `eip155:84532` (default) or Base `eip155:8453` via `NETWORK=base` | `0x40252CFDF8B20Ed757D61ff157719F33Ec332402` |
+| Solana | Solana Devnet `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1` (default) or Solana mainnet `solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`; follows `NETWORK` unless `SOLANA_NETWORK` is set | `WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW` |
 
-The first unpaid request returns `402` with an `accepts[]` array holding **one
-entry per rail**. Pick either, sign for that network, and retry with
-`X-PAYMENT: <base64 payload>`:
+The first unpaid request returns `402` with the x402 v2 `PaymentRequired`
+object in the base64 `PAYMENT-REQUIRED` header and as the body. Its `accepts[]`
+array holds **one entry per rail**. Pick either, sign for that network, and
+retry with `PAYMENT-SIGNATURE: <base64 payload>`:
 
 ```json
 {
-  "x402Version": 1,
-  "error": "X-PAYMENT header required — pay in USDC on Base or Solana, your pick.",
+  "x402Version": 2,
+  "error": "PAYMENT-SIGNATURE header required — pay in USDC on Base or Solana, your pick.",
+  "resource": { "url": "http://localhost:4024/plan", "description": "Transit itinerary options between two stops — legs, routes, scheduled times, and realtime predictions where the feed has them", "mimeType": "application/json" },
   "accepts": [
-    { "scheme": "exact", "network": "base-sepolia", "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
-      "payTo": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402", "maxAmountRequired": "2000",
-      "resource": "http://localhost:4024/plan", "mimeType": "application/json" },
-    { "scheme": "exact", "network": "solana", "asset": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
-      "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW", "maxAmountRequired": "2000",
-      "resource": "http://localhost:4024/plan", "mimeType": "application/json" }
-  ]
+    { "scheme": "exact", "network": "eip155:84532", "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+      "payTo": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402", "amount": "2000",
+      "maxTimeoutSeconds": 60, "extra": { "name": "USDC", "version": "2" } },
+    { "scheme": "exact", "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1", "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+      "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW", "amount": "2000",
+      "maxTimeoutSeconds": 60, "extra": { "feePayer": "<the facilitator's fee payer>" } }
+  ],
+  "extensions": { "bazaar": { "info": { "input": { … }, "output": { … } }, "schema": { … } } }
 }
 ```
 
-`maxAmountRequired` is atomic USDC (6 decimals): `2000` = $0.002. The settlement
-receipt — including which rail settled it — arrives in the `X-PAYMENT-RESPONSE`
-response header.
+`amount` is atomic USDC (6 decimals): `2000` = $0.002. The payment is verified,
+the route runs, and the payment is settled only if the route answers below 400.
+The settlement receipt (`success`, `transaction`, `network`, `payer`) arrives in
+the `PAYMENT-RESPONSE` response header.
 
 ## Errors
 
@@ -214,14 +218,14 @@ response header.
 | 404 | A place could not be resolved to a stop in this feed |
 | 502 | The public GTFS feed is unreachable or rate-limiting. **There is no fallback by design**, so you get an error rather than invented times. |
 
-Input errors (400, 404 and a feed 502 while resolving places) are returned **before** a payment is settled whenever the request carries an `X-PAYMENT` header, so a request the service would reject does not cost money. An unpaid request always gets the 402 first. A 502 from the feed *after* settlement (while building the itinerary) is still possible and the payment is not refunded.
+Input errors (400, 404 and a feed 502 while resolving places) are returned **before** the payment is even verified whenever the request carries a `PAYMENT-SIGNATURE` header, so a request the service would reject does not cost money. An unpaid request always gets the 402 first. The payment is settled only after the route answers below 400, so a 502 from the feed while building the itinerary is not charged either.
 
 ## Budgeting notes for agents
 
 - Resolving stops is free (`/stops`, `/routes`). Only `/plan` and `/delays` cost.
 - A plan is $0.002; a delay look is $0.001. Polling delays is cheap by design —
   bound the loop in your agent, since nothing rate-limits you but the feed.
-- Read `maxAmountRequired` from the 402 rather than hardcoding, so an operator's
+- Read `amount` from the 402 rather than hardcoding, so an operator's
   repricing never surprises you.
 
 Discovery: this file (`skill.md`, also served at `{BASE_URL}/skill.md`) +

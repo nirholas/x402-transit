@@ -25,12 +25,12 @@ curl -s "http://localhost:4024/stops?query=Porter" | jq '.stops[0]'
 Read the 402 challenge for a plan, no wallet needed:
 
 ```bash
-curl -s "http://localhost:4024/plan?from=South%20Station&to=Porter" | jq '.accepts[] | {network, payTo, maxAmountRequired}'
+curl -s "http://localhost:4024/plan?from=South%20Station&to=Porter" | jq '.accepts[] | {network, payTo, amount}'
 ```
 
 ```json
-{ "network": "base-sepolia", "payTo": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402", "maxAmountRequired": "2000" }
-{ "network": "solana",       "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW", "maxAmountRequired": "2000" }
+{ "network": "eip155:84532", "payTo": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402", "amount": "2000" }
+{ "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1", "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW", "amount": "2000" }
 ```
 
 Pay it with the example client (a throwaway Base Sepolia key funded with free test USDC from [faucet.circle.com](https://faucet.circle.com)):
@@ -39,7 +39,7 @@ Pay it with the example client (a throwaway Base Sepolia key funded with free te
 PRIVATE_KEY=0x... npm run client
 ```
 
-It looks up two stops for free, buys a plan, then buys a delay snapshot, using `x402-fetch`.
+It looks up two stops for free, buys a plan, then buys a delay snapshot, using `@x402/fetch`.
 
 ## Routes
 
@@ -60,21 +60,21 @@ Wherever a place is accepted you can pass a feed stop id (`place-sstat`), a stat
 
 ## Payment behaviour
 
-1. A paid route with no `X-PAYMENT` header answers 402 with one `accepts` entry per enabled rail.
-2. With a header that matches a rail, the service first checks the request: a missing `from`, `to` or `stop`, an unparseable `departAfter`, out-of-range coordinates, a place the feed cannot resolve, or two identical stops are answered 400 or 404 and nothing is settled.
-3. Otherwise the rail's facilitator verifies and settles, and the 200 body carries the answer with the receipt in `X-PAYMENT-RESPONSE`.
+1. A paid route with no `PAYMENT-SIGNATURE` header answers 402 (x402 v2): the challenge is in the base64 `PAYMENT-REQUIRED` header and the body, with one `accepts` entry per enabled rail and CAIP-2 networks. A v1 `X-PAYMENT` header gets a 402 asking the client to upgrade.
+2. With a header that matches a rail, the service first checks the request: a missing `from`, `to` or `stop`, an unparseable `departAfter`, out-of-range coordinates, a place the feed cannot resolve, or two identical stops are answered 400 or 404, and the payment is not even verified.
+3. Otherwise the facilitator verifies the payment and the route runs. The payment is settled only if the route answered below 400, and the 200 body carries the answer with the receipt (`success`, `transaction`, `network`, `payer`) in `PAYMENT-RESPONSE`.
 
-The paywall settles before the route handler runs. A feed failure while the itinerary is being built (after settlement) is a 502 and the payment is not refunded.
+A feed failure while the itinerary is being built is a 502 and is not charged.
 
 | Rail | Default network | Variables | Facilitator default |
 | --- | --- | --- | --- |
-| EVM | `base-sepolia` (`NETWORK=base` for mainnet) | `PAY_TO_ADDRESS` | `FACILITATOR_URL`, `https://x402.org/facilitator` |
-| Solana | `solana` mainnet (`SOLANA_NETWORK=devnet` for devnet) | `SOLANA_PAY_TO_ADDRESS`, `SOLANA_FEE_PAYER` | `SOLANA_FACILITATOR_URL`, `https://facilitator.payai.network` |
+| EVM | Base Sepolia `eip155:84532` (`NETWORK=base` for mainnet) | `PAY_TO_ADDRESS` | `FACILITATOR_URL`: `https://x402.org/facilitator` on testnets, `https://facilitator.payai.network` on mainnet |
+| Solana | Solana Devnet `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1` (follows `NETWORK`; `SOLANA_NETWORK` overrides) | `SOLANA_PAY_TO_ADDRESS` | the same facilitator |
 
-Both pay-to addresses default to the public receive addresses of the x402 suite, so payments go to the suite's wallets until you set your own. Three defaults to know before you leave the demo setup (facilitator `/supported` lists checked on 2026-12-10, re-check with `curl <facilitator>/supported`):
+Both pay-to addresses default to the public receive addresses of the x402 suite, so payments go to the suite's wallets until you set your own. Three defaults to know before you leave the demo setup:
 
-- The default EVM facilitator lists test networks only. For `NETWORK=base` set `FACILITATOR_URL=https://facilitator.payai.network`, which lists `base` and `solana`.
-- The Solana rail defaults to mainnet, but `SOLANA_FEE_PAYER` is empty, so the 402 names no fee sponsor and a Solana client cannot build the payment. Set it to `CjNFTjvBhbJJd2B5ePPMHRLx1ELZpa8dwQgGL727eKww` for `solana`, or to `2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4` with `SOLANA_NETWORK=devnet`.
+- Both rails default to testnets, and one facilitator settles both: x402.org on testnets, PayAI (free, no key) once `NETWORK=base` moves both rails to mainnet. At startup the server reads the facilitator's `/supported` list and leaves out any rail it cannot settle.
+- The Solana entry carries the facilitator's own `extra.feePayer` from that list, so a Solana client can build the payment and needs USDC but no SOL.
 - A rail whose pay-to address is missing or malformed is dropped from the 402 with a warning, and the other keeps working.
 
 ## Configuration
@@ -115,11 +115,11 @@ Real and live on every paid call. There is no fixture mode: if the feed is unrea
 
 ### What does a request cost, and on which networks?
 
-$0.002 for `/plan` and $0.001 for `/delays`, as USDC on Base (`base-sepolia` by default) and on Solana (`solana` mainnet by default). Each 402 lists both and the client picks. Stop and route lookups are free.
+$0.002 for `/plan` and $0.001 for `/delays`, as USDC on Base and on Solana, both on testnets by default (Base Sepolia `eip155:84532` and Solana Devnet). Each 402 lists both and the client picks. Stop and route lookups are free.
 
 ### Am I charged for a bad request?
 
-Not when the request carries a payment header: missing parameters, a bad `departAfter`, an unknown place and identical stops are rejected before settlement. A feed failure after settlement is still a 502 without a refund, and a plan with no connection is a paid 200 with an empty list and an explanatory note.
+No. Missing parameters, a bad `departAfter`, an unknown place and identical stops are rejected before the payment is verified, and any answer of 400 or above (a feed 502 included) is never settled. A plan with no connection is a paid 200 with an empty list and an explanatory note.
 
 ### Can it plan multi-transfer trips?
 
@@ -127,7 +127,7 @@ No. It returns direct rides and rides with one interchange. Longer journeys come
 
 ### How do I run it in production?
 
-Set your own `PAY_TO_ADDRESS` and `SOLANA_PAY_TO_ADDRESS`, use a facilitator that lists your target networks (see Payment behaviour), set `SOLANA_FEE_PAYER` if you take Solana, set `PUBLIC_BASE_URL`, and get a `GTFS_API_KEY`. The service keeps no state beyond a one-hour in-memory cache of station names.
+Set your own `PAY_TO_ADDRESS` and `SOLANA_PAY_TO_ADDRESS`, set `NETWORK=base` (the facilitator then defaults to PayAI; a custom `FACILITATOR_URL` must list your target networks), set `PUBLIC_BASE_URL`, and get a `GTFS_API_KEY`. The service keeps no state beyond a one-hour in-memory cache of station names.
 
 ## Star History
 

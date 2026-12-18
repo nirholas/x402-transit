@@ -13,7 +13,7 @@
       "email": "nichxbt@gmail.com",
       "url": "https://github.com/nirholas/x402-transit"
     },
-    "x-guidance": "Transit trip planning and live delay snapshots from open GTFS/GTFS-RT feeds, priced per query. Every paid route answers an unpaid request with HTTP 402 and a list of accepted payments (USDC on Base or Solana — pick either), then returns the purchased artifact in the body of the same request once you retry with an X-PAYMENT header. Payment and delivery happen in one round trip; nothing is promised for later. GET /plan ($0.002) returns itinerary options GET /delays ($0.001) returns live delay snapshot for route/stop"
+    "x-guidance": "Transit trip planning and live delay snapshots from open GTFS/GTFS-RT feeds, priced per query. Every paid route answers an unpaid request with HTTP 402 and a list of accepted payments (USDC on Base or Solana — pick either), then returns the purchased artifact in the body of the same request once you retry with a PAYMENT-SIGNATURE header. Payment and delivery happen in one round trip; nothing is promised for later. GET /plan ($0.002) returns itinerary options GET /delays ($0.001) returns live delay snapshot for route/stop"
   },
   "servers": [
     {
@@ -74,8 +74,8 @@
           "200": {
             "description": "Itinerary options, earliest departure first",
             "headers": {
-              "X-PAYMENT-RESPONSE": {
-                "description": "Base64 JSON settlement receipt: { success, rail: \"evm\"|\"solana\", network, transaction, payer }",
+              "PAYMENT-RESPONSE": {
+                "description": "Base64 JSON x402 v2 SettleResponse (success, transaction, network, payer).",
                 "schema": {
                   "type": "string"
                 }
@@ -111,7 +111,15 @@
             }
           },
           "402": {
-            "$ref": "#/components/responses/PaymentRequired"
+            "$ref": "#/components/responses/PaymentRequired",
+            "headers": {
+              "PAYMENT-REQUIRED": {
+                "description": "Base64 JSON x402 v2 PaymentRequired (same object as the body).",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "404": {
             "description": "A place could not be resolved to a stop in this feed",
@@ -212,8 +220,8 @@
           "200": {
             "description": "Delay snapshot with a summary and per-arrival detail",
             "headers": {
-              "X-PAYMENT-RESPONSE": {
-                "description": "Base64 JSON settlement receipt: { success, rail: \"evm\"|\"solana\", network, transaction, payer }",
+              "PAYMENT-RESPONSE": {
+                "description": "Base64 JSON x402 v2 SettleResponse (success, transaction, network, payer).",
                 "schema": {
                   "type": "string"
                 }
@@ -249,7 +257,15 @@
             }
           },
           "402": {
-            "$ref": "#/components/responses/PaymentRequired"
+            "$ref": "#/components/responses/PaymentRequired",
+            "headers": {
+              "PAYMENT-REQUIRED": {
+                "description": "Base64 JSON x402 v2 PaymentRequired (same object as the body).",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "404": {
             "description": "The stop could not be resolved in this feed",
@@ -506,7 +522,15 @@
     "schemas": {
       "PaymentRequirements": {
         "type": "object",
-        "description": "x402 payment requirements — one accepted payment option (one rail). A 402 lists one of these per rail: USDC on Base and USDC on Solana.",
+        "description": "One accepted payment option (x402 v2 PaymentRequirements).",
+        "required": [
+          "scheme",
+          "network",
+          "amount",
+          "asset",
+          "payTo",
+          "maxTimeoutSeconds"
+        ],
         "properties": {
           "scheme": {
             "type": "string",
@@ -516,55 +540,32 @@
           },
           "network": {
             "type": "string",
-            "enum": [
-              "base-sepolia",
-              "base",
-              "solana",
-              "solana-devnet"
-            ],
-            "description": "EVM rail: base-sepolia | base. Solana rail: solana | solana-devnet."
+            "description": "CAIP-2 network id: eip155:8453 (Base), eip155:84532 (Base Sepolia), solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp (Solana), solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1 (Solana Devnet).",
+            "examples": [
+              "eip155:84532",
+              "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+            ]
           },
-          "maxAmountRequired": {
+          "amount": {
             "type": "string",
-            "description": "Atomic USDC units (6 decimals)"
+            "description": "Price in USDC atomic units (6 decimals): \"10000\" = $0.01."
           },
-          "resource": {
+          "asset": {
             "type": "string",
-            "format": "uri"
-          },
-          "description": {
-            "type": "string"
-          },
-          "mimeType": {
-            "type": "string"
+            "description": "USDC contract address (EVM) or SPL mint (Solana)."
           },
           "payTo": {
             "type": "string",
-            "description": "0x… on the EVM rail, base58 on the Solana rail"
+            "description": "Receive address (0x… for EVM, base58 for Solana)."
           },
           "maxTimeoutSeconds": {
             "type": "integer"
           },
-          "asset": {
-            "type": "string",
-            "description": "USDC contract address (EVM) or SPL mint (Solana)"
-          },
-          "outputSchema": {
-            "type": "object"
-          },
           "extra": {
             "type": "object",
-            "description": "EVM: the token EIP-712 domain. Solana: mint name/decimals plus the optional facilitator feePayer."
+            "description": "EVM: EIP-712 domain (`name`, `version`). Solana: `feePayer`, the facilitator account that pays the SOL network fee."
           }
-        },
-        "required": [
-          "scheme",
-          "network",
-          "maxAmountRequired",
-          "resource",
-          "payTo",
-          "asset"
-        ]
+        }
       },
       "ItineraryLeg": {
         "type": "object",
@@ -865,44 +866,84 @@
           "arrivals",
           "retrievedAt"
         ]
+      },
+      "ResourceInfo": {
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "description": {
+            "type": "string"
+          },
+          "mimeType": {
+            "type": "string"
+          },
+          "serviceName": {
+            "type": "string"
+          }
+        }
       }
     },
     "responses": {
       "PaymentRequired": {
-        "description": "Payment required — pay via x402 on either rail and retry with the X-PAYMENT header. `accepts` holds one entry per rail.",
+        "description": "Payment required — pay via x402 on either rail and retry with the PAYMENT-SIGNATURE header. `accepts` holds one entry per rail.",
         "content": {
           "application/json": {
             "schema": {
               "type": "object",
+              "description": "x402 v2 PaymentRequired. Sent base64-encoded in the PAYMENT-REQUIRED header and as the JSON body.",
+              "required": [
+                "x402Version",
+                "resource",
+                "accepts"
+              ],
               "properties": {
                 "x402Version": {
-                  "type": "integer"
+                  "type": "integer",
+                  "enum": [
+                    2
+                  ]
                 },
                 "error": {
                   "type": "string"
                 },
+                "resource": {
+                  "$ref": "#/components/schemas/ResourceInfo"
+                },
                 "accepts": {
                   "type": "array",
+                  "description": "Accepted payment options.",
                   "items": {
                     "$ref": "#/components/schemas/PaymentRequirements"
                   }
+                },
+                "extensions": {
+                  "type": "object",
+                  "description": "x402 extensions, e.g. `bazaar` discovery info."
                 }
               }
             },
             "example": {
-              "x402Version": 1,
-              "error": "X-PAYMENT header required — pay in USDC on Base or Solana, your pick.",
+              "x402Version": 2,
+              "error": "PAYMENT-SIGNATURE header required — pay in USDC on Base or Solana, your pick.",
+              "resource": {
+                "url": "http://localhost:4024/plan",
+                "description": "Transit itinerary options between two stops — legs, routes, scheduled times, and realtime predictions where the feed has them",
+                "mimeType": "application/json"
+              },
               "accepts": [
                 {
                   "scheme": "exact",
-                  "network": "base-sepolia",
-                  "maxAmountRequired": "2000",
-                  "resource": "http://localhost:4024/plan",
-                  "description": "Transit itinerary options between two stops — legs, routes, scheduled times, and realtime predictions where the feed has them",
-                  "mimeType": "application/json",
+                  "network": "eip155:84532",
+                  "amount": "2000",
+                  "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
                   "payTo": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402",
                   "maxTimeoutSeconds": 60,
-                  "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
                   "extra": {
                     "name": "USDC",
                     "version": "2"
@@ -910,17 +951,13 @@
                 },
                 {
                   "scheme": "exact",
-                  "network": "solana",
-                  "maxAmountRequired": "2000",
-                  "resource": "http://localhost:4024/plan",
-                  "description": "Transit itinerary options between two stops — legs, routes, scheduled times, and realtime predictions where the feed has them",
-                  "mimeType": "application/json",
+                  "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+                  "amount": "2000",
+                  "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
                   "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW",
                   "maxTimeoutSeconds": 60,
-                  "asset": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
                   "extra": {
-                    "name": "USDC",
-                    "decimals": 6
+                    "feePayer": "<the facilitator's fee payer>"
                   }
                 }
               ]

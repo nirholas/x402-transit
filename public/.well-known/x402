@@ -1,5 +1,5 @@
 {
-  "x402Version": 1,
+  "x402Version": 2,
   "name": "x402-transit",
   "description": "Transit trip planning and live delay snapshots from open GTFS/GTFS-RT feeds, priced per query",
   "homepage": "https://nirholas.github.io/x402-transit/",
@@ -24,15 +24,15 @@
     "rails": [
       {
         "rail": "evm",
-        "network": "base-sepolia",
+        "network": "eip155:84532",
         "payTo": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402",
         "facilitator": "https://x402.org/facilitator"
       },
       {
         "rail": "solana",
-        "network": "solana",
+        "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
         "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW",
-        "facilitator": "https://facilitator.payai.network"
+        "facilitator": "https://x402.org/facilitator"
       }
     ]
   },
@@ -42,26 +42,26 @@
       "description": "Transit itinerary options between two stops — legs, routes, scheduled times, and realtime predictions where the feed has them",
       "price": "$0.002",
       "asset": "USDC",
-      "network": "base-sepolia",
+      "network": "eip155:84532",
       "networks": [
-        "base-sepolia",
-        "solana"
+        "eip155:84532",
+        "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
       ],
       "accepts": [
         {
           "scheme": "exact",
-          "network": "base-sepolia",
+          "network": "eip155:84532",
           "asset": "USDC",
           "payTo": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402",
-          "maxAmountRequired": "2000",
+          "amount": "2000",
           "mimeType": "application/json"
         },
         {
           "scheme": "exact",
-          "network": "solana",
+          "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
           "asset": "USDC",
           "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW",
-          "maxAmountRequired": "2000",
+          "amount": "2000",
           "mimeType": "application/json"
         }
       ],
@@ -254,26 +254,26 @@
       "description": "Live delay snapshot for a stop (optionally one route) — realtime prediction minus scheduled time per upcoming arrival, plus a summary",
       "price": "$0.001",
       "asset": "USDC",
-      "network": "base-sepolia",
+      "network": "eip155:84532",
       "networks": [
-        "base-sepolia",
-        "solana"
+        "eip155:84532",
+        "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
       ],
       "accepts": [
         {
           "scheme": "exact",
-          "network": "base-sepolia",
+          "network": "eip155:84532",
           "asset": "USDC",
           "payTo": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402",
-          "maxAmountRequired": "1000",
+          "amount": "1000",
           "mimeType": "application/json"
         },
         {
           "scheme": "exact",
-          "network": "solana",
+          "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
           "asset": "USDC",
           "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW",
-          "maxAmountRequired": "1000",
+          "amount": "1000",
           "mimeType": "application/json"
         }
       ],

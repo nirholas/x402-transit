@@ -4,44 +4,53 @@ Base URL: your deployment (default `http://localhost:4024`).
 Machine-readable versions: [`openapi.json`](https://github.com/nirholas/x402-transit/blob/main/openapi.json) ·
 [`/.well-known/x402`](https://github.com/nirholas/x402-transit/blob/main/public/.well-known/x402)
 
-Paid routes speak x402: an unpaid request returns **402** with an `accepts[]`
-array holding **one entry per payment rail**; retry with a signed `X-PAYMENT`
-header to get **200**.
+Paid routes speak x402 v2: an unpaid request returns **402** with the
+`PaymentRequired` object in the base64 `PAYMENT-REQUIRED` header and as the
+body, whose `accepts[]` array holds **one entry per payment rail**; retry with a
+signed `PAYMENT-SIGNATURE` header to get **200**. The payment is verified, the
+route runs, and the payment is settled only if the route answers below 400, so
+an error answer costs nothing.
 
 **Pay in USDC on Base or Solana — your client picks the rail.**
 
-| Rail | Network | Asset | payTo | Facilitator |
-| --- | --- | --- | --- | --- |
-| EVM | `base-sepolia` (default) / `base` | USDC `0x036CbD…F7e` (sepolia) | `0x40252CFDF8B20Ed757D61ff157719F33Ec332402` | `x402.org/facilitator` |
-| Solana | `solana` (default) / `solana-devnet` | USDC `EPjFWdd5…Dt1v` | `WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW` | `facilitator.payai.network` |
+| Rail | Network (CAIP-2) | Asset | payTo |
+| --- | --- | --- | --- |
+| EVM | Base Sepolia `eip155:84532` (default) / Base `eip155:8453` | USDC `0x036CbD…F7e` (Base Sepolia) | `0x40252CFDF8B20Ed757D61ff157719F33Ec332402` |
+| Solana | Solana Devnet `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1` (default) / mainnet `solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp` | USDC `4zMMC9…DncDU` (Devnet) | `WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW` |
+
+Solana follows the EVM side (Devnet with Base Sepolia, mainnet with Base). One
+facilitator settles both rails: `x402.org/facilitator` on testnets,
+`facilitator.payai.network` on mainnet, unless `FACILITATOR_URL` is set.
 
 Every 402 body looks like this (amounts are atomic USDC, 6 decimals):
 
 ```json
 {
-  "x402Version": 1,
-  "error": "X-PAYMENT header required — pay in USDC on Base or Solana, your pick.",
+  "x402Version": 2,
+  "error": "PAYMENT-SIGNATURE header required — pay in USDC on Base or Solana, your pick.",
+  "resource": {
+    "url": "http://localhost:4024/plan",
+    "description": "Transit itinerary options between two stops — legs, routes, scheduled times, and realtime predictions where the feed has them",
+    "mimeType": "application/json"
+  },
   "accepts": [
-    { "scheme": "exact", "network": "base-sepolia", "maxAmountRequired": "2000",
-      "resource": "http://localhost:4024/plan",
-      "description": "Transit itinerary options between two stops — legs, routes, scheduled times, and realtime predictions where the feed has them",
+    { "scheme": "exact", "network": "eip155:84532", "amount": "2000",
       "payTo": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402",
       "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
-      "mimeType": "application/json", "maxTimeoutSeconds": 60,
+      "maxTimeoutSeconds": 60,
       "extra": { "name": "USDC", "version": "2" } },
-    { "scheme": "exact", "network": "solana", "maxAmountRequired": "2000",
-      "resource": "http://localhost:4024/plan",
-      "description": "Transit itinerary options between two stops — legs, routes, scheduled times, and realtime predictions where the feed has them",
+    { "scheme": "exact", "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1", "amount": "2000",
       "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW",
-      "asset": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
-      "mimeType": "application/json", "maxTimeoutSeconds": 60,
-      "extra": { "name": "USDC", "decimals": 6 } }
-  ]
+      "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+      "maxTimeoutSeconds": 60,
+      "extra": { "feePayer": "<the facilitator's fee payer>" } }
+  ],
+  "extensions": { "bazaar": { "info": { "input": { … }, "output": { … } }, "schema": { … } } }
 }
 ```
 
-On success, `X-PAYMENT-RESPONSE` is base64 JSON:
-`{ "success": true, "rail": "evm" | "solana", "network", "transaction", "payer" }`.
+On success, `PAYMENT-RESPONSE` is the base64 x402 v2 `SettleResponse`:
+`{ "success": true, "transaction", "network", "payer" }`.
 
 ## Data source
 
@@ -149,7 +158,7 @@ Field notes:
 | 404 | A place could not be resolved to a stop in this feed |
 | 502 | The public GTFS feed is unreachable or rate-limiting |
 
-Input errors (400, 404 and a feed 502 while resolving places) are returned **before** a payment is settled whenever the request carries an `X-PAYMENT` header, so a request the service would reject does not cost money. An unpaid request always gets the 402 first. A 502 from the feed *after* settlement (while building the itinerary) is still possible and the payment is not refunded.
+Input errors (400, 404 and a feed 502 while resolving places) are returned **before** the payment is even verified whenever the request carries a `PAYMENT-SIGNATURE` header, so a request the service would reject does not cost money. An unpaid request always gets the 402 first. The payment is settled only after the route answers below 400, so a 502 from the feed while building the answer is not charged either.
 
 ---
 
@@ -225,7 +234,7 @@ Field notes:
 | 404 | The stop could not be resolved in this feed |
 | 502 | The public GTFS feed is unreachable or rate-limiting |
 
-Input errors (400, 404 and a feed 502 while resolving places) are returned **before** a payment is settled whenever the request carries an `X-PAYMENT` header, so a request the service would reject does not cost money. An unpaid request always gets the 402 first. A 502 from the feed *after* settlement (while building the itinerary) is still possible and the payment is not refunded.
+Input errors (400, 404 and a feed 502 while resolving places) are returned **before** the payment is even verified whenever the request carries a `PAYMENT-SIGNATURE` header, so a request the service would reject does not cost money. An unpaid request always gets the 402 first. The payment is settled only after the route answers below 400, so a 502 from the feed while building the answer is not charged either.
 
 ---
 
@@ -238,7 +247,7 @@ Input errors (400, 404 and a feed 502 while resolving places) are returned **bef
   "source": "gtfs-live",
   "agency": "MBTA (Massachusetts Bay Transportation Authority)",
   "feed": "https://api-v3.mbta.com",
-  "rails": ["base-sepolia", "solana"]
+  "rails": ["eip155:84532", "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"]
 }
 ```
 

@@ -62,8 +62,8 @@ The startup banner shows both rails, the feed in use, and every paid route:
 
 ```
   Payment rails (USDC — the client picks):
-    evm    base-sepolia   USDC → 0x40252CFDF8B20Ed757D61ff157719F33Ec332402  via https://x402.org/facilitator
-    solana solana         USDC → WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW  via https://facilitator.payai.network
+    evm    eip155:84532                            USDC → 0x40252CFDF8B20Ed757D61ff157719F33Ec332402  via https://x402.org/facilitator
+    solana solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1 USDC → WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW  via https://x402.org/facilitator
 
   Feed: https://api-v3.mbta.com
   Agency: MBTA (Massachusetts Bay Transportation Authority)
@@ -92,27 +92,29 @@ this step is a convenience rather than a requirement.
 
 ```bash
 curl -s "http://localhost:4024/plan?from=South%20Station&to=Porter" \
-  | jq '.accepts[] | {network, asset, payTo, maxAmountRequired}'
+  | jq '.accepts[] | {network, asset, payTo, amount}'
 ```
 
 ```json
 {
-  "network": "base-sepolia",
+  "network": "eip155:84532",
   "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
   "payTo": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402",
-  "maxAmountRequired": "2000"
+  "amount": "2000"
 }
 {
-  "network": "solana",
-  "asset": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+  "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+  "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
   "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW",
-  "maxAmountRequired": "2000"
+  "amount": "2000"
 }
 ```
 
 `HTTP/1.1 402 Payment Required` with an `accepts[]` array holding **one entry per
-rail** — price in atomic USDC (6 decimals, so `2000` = $0.002), the network, the
-`payTo` address, and the USDC contract or mint.
+rail** — price in atomic USDC (6 decimals, so `2000` = $0.002), the CAIP-2
+network (`eip155:84532` is Base Sepolia, `solana:EtWT…` is Solana Devnet), the
+`payTo` address, and the USDC contract or mint. The same object comes base64 in
+the `PAYMENT-REQUIRED` header, which is what x402 v2 clients read.
 
 ## 6. A paid call
 
@@ -129,14 +131,18 @@ npm run client
 
 `examples/agent-client.ts` looks up a stop for free, plans South Station → Porter
 ($0.002), checks live Red Line delays ($0.001), and prints the decoded
-`X-PAYMENT-RESPONSE` settlement receipt. Total: a third of a cent.
+`PAYMENT-RESPONSE` settlement receipt. Total: a third of a cent.
 
 ### Solana
 
-Pick the `solana` entry from `accepts[]` instead, sign an SPL USDC transfer to
-its `payTo`, and send the same base64 `X-PAYMENT` envelope. Any Solana-capable
-x402 client does this. Both rails end at the same 200 and the same artifact —
-only `X-PAYMENT-RESPONSE` differs, naming the rail that settled.
+Pick the Solana entry from `accepts[]` instead, sign an SPL USDC transfer to
+its `payTo`, and send it in the same base64 `PAYMENT-SIGNATURE` header. With
+`@x402/fetch`, register `ExactSvmScheme` from `@x402/svm/exact/client` for
+`"solana:*"` and it does this for you. Both rails end at the same 200 and the
+same artifact — only `PAYMENT-RESPONSE` differs, naming the network that settled.
+
+The payment is settled only after the route answers below 400, so a bad
+parameter or an upstream error costs nothing.
 
 ## 7. Reading the artifacts
 
@@ -209,21 +215,18 @@ denominator the `verdict` is really about.
 ## 8. Going to mainnet
 
 ```
-NETWORK=base                     # EVM rail: base-sepolia -> base mainnet
-SOLANA_NETWORK=mainnet-beta      # Solana rail (already the default)
-FACILITATOR_URL=https://your-mainnet-facilitator.example   # EVM rail
-SOLANA_FACILITATOR_URL=https://facilitator.payai.network    # Solana rail (default)
+NETWORK=base                     # Base mainnet; Solana follows to mainnet
+# FACILITATOR_URL defaults to https://facilitator.payai.network on mainnet
 PUBLIC_BASE_URL=https://transit.example.com
 GTFS_API_KEY=<free key, raises the feed rate limit>
 ```
 
-- Facilitators are rail-specific. The default `FACILITATOR_URL` (`https://x402.org/facilitator`)
-  lists test networks only, so for `NETWORK=base` point it at a facilitator that lists `base`, for
-  example `https://facilitator.payai.network` (its `/supported` lists `base` and `solana`; check
-  with `curl <facilitator>/supported`). `SOLANA_FACILITATOR_URL` defaults to PayAI.
-- The Solana 402 carries `extra.feePayer` only when `SOLANA_FEE_PAYER` is set, and it is empty by
-  default, so a Solana client has no sponsor to name. Set it to the sponsor the facilitator lists:
-  `CjNFTjvBhbJJd2B5ePPMHRLx1ELZpa8dwQgGL727eKww` on `solana`, `2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4` on `solana-devnet`.
+- One facilitator settles both rails. On mainnet it defaults to
+  `https://facilitator.payai.network` (free, no key); a custom `FACILITATOR_URL`
+  must list Base and Solana mainnet in its `/supported` response (check with
+  `curl <facilitator>/supported`), or the rail it lacks is left out of the 402.
+- The Solana 402 entry carries the facilitator's `extra.feePayer`, read from its
+  `/supported` list, so there is nothing to configure for it.
 - `PAY_TO_ADDRESS` and `SOLANA_PAY_TO_ADDRESS` now receive real USDC.
 - `PUBLIC_BASE_URL` makes the `resource` field in your 402 quotes match your
   public URL — agents and facilitators check it.

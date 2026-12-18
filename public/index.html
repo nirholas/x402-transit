@@ -90,8 +90,8 @@ client picks &mdash; and the same request returns the data. There is nothing to 
 # Unpaid: the 402 challenge, including how to call the route and what comes back
 curl &quot;$BASE/delays?stopId=&lt;stop&gt;&quot;
 
-# Paid: x402-fetch wraps a wallet around fetch and retries automatically
-npm i x402-fetch viem</pre>
+# Paid: @x402/fetch (x402 v2) wraps a wallet around fetch and retries automatically
+npm i @x402/fetch @x402/evm viem</pre>
 
 <h2>For agents</h2>
 <ul>
@@ -99,14 +99,15 @@ npm i x402-fetch viem</pre>
       parameter and response schema.</li>
   <li><a href="/.well-known/x402"><code>/.well-known/x402</code></a> &mdash; the machine-readable
       price sheet, both rails.</li>
-  <li>Every 402 challenge carries <code>accepts[].outputSchema</code>: <code>input</code> is how to
-      build the request, <code>output</code> is the JSON Schema of what you get after paying. One
+  <li>Every 402 challenge carries the Bazaar extension <code>extensions.bazaar</code>: its
+      <code>input</code> is how to build the request, its <code>output</code> is the JSON Schema of
+      what you get after paying. One
       402 is enough to call this API correctly.</li>
 </ul>
 
 <footer>
   <a href="https://github.com/nirholas/x402-transit">github.com/nirholas/x402-transit</a>
-  &middot; x402 protocol v1 &middot; USDC on Base or Solana
+  &middot; x402 protocol v2 &middot; USDC on Base or Solana
 </footer>
 
 </div>
